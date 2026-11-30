@@ -3,6 +3,7 @@
     <application
         android:name="com.chaquo.python.android.PyApplication"
         android:allowBackup="false"
+        android:extractNativeLibs="true"
         android:label="MediaFlow"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">

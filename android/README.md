@@ -1,6 +1,6 @@
 # MediaFlow for Android
 
-This is a local Android app. It does not call a MediaFlow cloud service or require an access key. It reads YouTube links with yt-dlp and reads Spotify track metadata with the public SpotipyFree client, then resolves audio from YouTube and downloads one item at a time on the phone. Spotify audio itself is not decrypted or downloaded from Spotify.
+This is a local Android app. It does not call a MediaFlow cloud service or require an access key. It reads public Spotify track, album, and playlist details from Spotify's embed page, then matches the tracks with YouTube audio and downloads one item at a time on the phone. Spotify audio itself is not decrypted or downloaded from Spotify. Spotify's embed page currently provides at most about 100 playlist tracks, and that undocumented page format may change.
 
 The app asks Android for access to a folder you choose. Each finished audio file is copied into that folder before the next playlist item starts. Keep MediaFlow open while a download is running.
 
@@ -19,4 +19,4 @@ The repository's **Build MediaFlow Android APK** workflow also builds the APK. D
 
 ## Third-party components
 
-The APK uses the GPL-3.0-licensed yt-dlp Android wrapper and its FFmpeg component, as well as spotDL and yt-dlp Python packages. Keep the applicable licenses and source notices with distributed builds. This debug APK is for sideloading and is not a Play Store release.
+The APK uses the GPL-3.0-licensed yt-dlp Android wrapper and its FFmpeg component, plus yt-dlp Python. Keep the applicable licenses and source notices with distributed builds. This debug APK is for sideloading and is not a Play Store release.

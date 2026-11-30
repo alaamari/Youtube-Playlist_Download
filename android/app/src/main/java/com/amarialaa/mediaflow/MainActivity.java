@@ -225,7 +225,7 @@ public final class MainActivity extends ComponentActivity {
                 request.addOption("--audio-quality", "0");
                 request.addOption("--output", new File(stage, "%(title).180B.%(ext)s").getAbsolutePath());
                 YoutubeDL.getInstance().execute(request, processId, (percent, eta, line) -> {
-                    int progress = Math.max(0, Math.min(100, (int)percent));
+                    int progress = Math.max(0, Math.min(100, Math.round(percent)));
                     updateStatus("Downloading " + label + " · " + progress + "%", progress);
                     return kotlin.Unit.INSTANCE;
                 });

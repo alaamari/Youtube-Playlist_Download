@@ -21,7 +21,6 @@ chaquopy {
     defaultConfig {
         version = "3.13"
         pip {
-            install("spotipyFree==1.9.15")
             install("yt-dlp==2026.10.21")
         }
     }

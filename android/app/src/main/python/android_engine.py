@@ -1,9 +1,12 @@
 """Metadata and per-item URL resolution for the on-device Android app."""
 
 import json
+import html
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 
 
 def _prepare_home(home):
@@ -14,45 +17,84 @@ def _prepare_home(home):
 
 def _spotify_items(url, home):
     _prepare_home(home)
-    from spotipyfree import Spotify
-
-    spotify = Spotify()
     path = urlsplit(url).path.strip("/").split("/")
     kind = path[-2] if len(path) >= 2 else ""
-    if kind == "track":
-        track = spotify.track(url)
-        tracks = [track] if track else []
-    elif kind == "playlist":
-        response = spotify.playlist_items(url)
-        tracks = []
-        while response:
-            for item in response.get("items", []):
-                track = item.get("track") or item.get("item")
-                if track and track.get("type", "track") == "track" and not track.get("is_local"):
-                    tracks.append(track)
-            if not response.get("next"):
-                break
-            response = spotify.next(response)
-    elif kind == "album":
-        response = spotify.album_tracks(url)
-        tracks = []
-        while response:
-            tracks.extend(track for track in response.get("items", [])
-                          if track and not track.get("is_local"))
-            if not response.get("next"):
-                break
-            response = spotify.next(response)
-    else:
+    item_id = path[-1] if path else ""
+    if kind not in ("track", "playlist", "album") or not re.fullmatch(r"[A-Za-z0-9]{22}", item_id):
         raise ValueError("Use a Spotify track, album, or playlist link.")
+
+    embed_url = f"https://open.spotify.com/embed/{kind}/{item_id}"
+    request = Request(embed_url, headers={
+        "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    })
+    try:
+        with urlopen(request, timeout=25) as response:
+            page = response.read().decode("utf-8", "replace")
+    except Exception as exc:
+        raise ValueError("Spotify could not be reached. Check your connection and try again.") from exc
+
+    match = re.search(r'<script id="__NEXT_DATA__"[^>]*>([^<]+)</script>', page)
+    if not match:
+        raise ValueError("Spotify did not provide playlist details for this link.")
+    try:
+        data = json.loads(html.unescape(match.group(1)))
+    except json.JSONDecodeError as exc:
+        raise ValueError("Spotify returned playlist details in an unsupported format.") from exc
+
+    def resolve(value, keys):
+        for key in keys:
+            if not isinstance(value, dict):
+                return None
+            value = value.get(key)
+        return value
+
+    entity = None
+    for keys in (("props", "pageProps", "state", "data", "entity"),
+                 ("props", "pageProps", "data", "entity"),
+                 ("props", "pageProps", "entity")):
+        entity = resolve(data, keys)
+        if isinstance(entity, dict):
+            break
+    if not isinstance(entity, dict):
+        def find_track_list(value, depth=0):
+            if depth > 8 or not isinstance(value, dict):
+                return None
+            if isinstance(value.get("trackList"), list):
+                return value
+            for child in value.values():
+                found = find_track_list(child, depth + 1)
+                if found is not None:
+                    return found
+            return None
+        entity = find_track_list(data)
+    if not isinstance(entity, dict):
+        raise ValueError("Spotify marked this link unavailable or private.")
+
+    tracks = entity.get("trackList") or []
+    if kind == "track" and not tracks:
+        tracks = [entity]
+    if kind == "track":
+        tracks = tracks[:1]
 
     items = []
     for index, track in enumerate(tracks, start=1):
-        artists = track.get("artists") or []
+        if not isinstance(track, dict):
+            continue
+        uri = track.get("uri") or ""
+        if uri and not uri.startswith("spotify:track:"):
+            continue
+        artists = track.get("subtitle") or track.get("artists") or []
+        if isinstance(artists, str):
+            artist = artists
+        else:
+            artist = ", ".join(a.get("name", "") for a in artists if isinstance(a, dict))
         items.append({
-            "title": track.get("name") or ("Track " + str(index)),
-            "artist": artists[0].get("name", "Unknown artist") if artists else "Unknown artist",
+            "title": track.get("title") or track.get("name") or ("Track " + str(index)),
+            "artist": artist or "Unknown artist",
             "position": index,
-            "url": (track.get("external_urls") or {}).get("spotify", url),
+            "url": url,
         })
     return items
 

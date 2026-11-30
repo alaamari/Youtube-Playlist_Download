@@ -26,7 +26,7 @@ import androidx.documentfile.provider.DocumentFile;
 
 import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
-import com.yausername.youtubedl_android.FFmpeg;
+import com.yausername.ffmpeg.FFmpeg;
 import com.yausername.youtubedl_android.YoutubeDL;
 import com.yausername.youtubedl_android.YoutubeDLRequest;
 
@@ -224,10 +224,11 @@ public final class MainActivity extends ComponentActivity {
                 request.addOption("--audio-format", format);
                 request.addOption("--audio-quality", "0");
                 request.addOption("--output", new File(stage, "%(title).180B.%(ext)s").getAbsolutePath());
-                YoutubeDL.getInstance().execute(request, (percent, eta) -> {
+                YoutubeDL.getInstance().execute(request, processId, (percent, eta, line) -> {
                     int progress = Math.max(0, Math.min(100, (int)percent));
                     updateStatus("Downloading " + label + " · " + progress + "%", progress);
-                }, processId);
+                    return kotlin.Unit.INSTANCE;
+                });
                 if (cancelRequested) break;
                 File audio = findAudioFile(stage);
                 if (audio == null) throw new IllegalStateException("No audio file was created for " + title);
